@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "763085129961",
+    "project_id": "ntcmyproject",
+    "storage_bucket": "ntcmyproject.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:763085129961:android:b2fad90521b15c0d794878",
+        "android_client_info": {
+          "package_name": "com.example.ntc_my_work"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJOWP10ITDuXqz3hE8kOLWLpJ6ZKzK0PE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
