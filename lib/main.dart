@@ -18,14 +18,12 @@ import 'providers/diagnostic_provider.dart'; // Hardware telemetry provider
 // --- Screens ---
 import 'screens/login_screen.dart';
 import 'screens/app_shell.dart';
-import 'screens/admin/admin_dashboard_screen.dart'; 
+import 'screens/admin/admin_dashboard_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(
     MultiProvider(
@@ -33,7 +31,9 @@ void main() async {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => ReportProvider()),
         ChangeNotifierProvider(create: (_) => MapFilterProvider()),
-        ChangeNotifierProvider(create: (_) => DiagnosticProvider()), // Added for the Radar Screen
+        ChangeNotifierProvider(
+          create: (_) => DiagnosticProvider(),
+        ), // Added for the Radar Screen
       ],
       child: const NetworkOutageApp(),
     ),
@@ -75,10 +75,12 @@ class AuthWrapper extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator(color: AppColors.cyan)),
+            body: Center(
+              child: CircularProgressIndicator(color: AppColors.cyan),
+            ),
           );
         }
-        
+
         if (snapshot.hasData && snapshot.data != null) {
           if (authProvider.isAdmin) {
             return const AdminDashboardScreen();
@@ -86,7 +88,7 @@ class AuthWrapper extends StatelessWidget {
             return const AppShell();
           }
         }
-        
+
         return const LoginScreen();
       },
     );

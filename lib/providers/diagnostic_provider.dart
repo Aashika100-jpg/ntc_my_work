@@ -1,27 +1,27 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart'; // Ensure this is imported!
+import 'package:geolocator/geolocator.dart';
 import 'dart:async';
-import 'dart:math';
+import '../services/hardware_telephony_service.dart';
 
 class DiagnosticProvider extends ChangeNotifier {
+  final HardwareTelephonyService _telephonyService = HardwareTelephonyService();
+
   bool _isScanning = false;
-  
-  int _signalStrengthDbm = -85;
-  String _networkType = "Scanning...";
-  String _cellTowerId = "CID-84920-A";
-  
-  // New Real GPS Variables
+  int _signalStrengthDbm = -120;
+  String _networkType = "Scanning hardware...";
+  String _cellTowerId = "Locating Node...";
+  String _carrierName = "Connecting...";
+
   double _realLatitude = 0.0;
   double _realLongitude = 0.0;
-  String _distanceToTower = "Calculating...";
-  
+
   bool get isScanning => _isScanning;
   int get signalStrengthDbm => _signalStrengthDbm;
   String get networkType => _networkType;
   String get cellTowerId => _cellTowerId;
+  String get carrierName => _carrierName;
   double get realLatitude => _realLatitude;
   double get realLongitude => _realLongitude;
-  String get distanceToTower => _distanceToTower;
 
   Timer? _scanTimer;
 
@@ -29,32 +29,43 @@ class DiagnosticProvider extends ChangeNotifier {
     _isScanning = true;
     notifyListeners();
 
-    // Fetch REAL GPS Position Once
-    try {
-      Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
-      _realLatitude = position.latitude;
-      _realLongitude = position.longitude;
-    } catch (e) {
-      _realLatitude = 0.0;
-      _realLongitude = 0.0;
+    // 1. Request GPS Permission (Required for both Lat/Lng AND Tower IDs)
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
     }
 
-    _scanTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
-      final random = Random();
-      _signalStrengthDbm = -60 - random.nextInt(50); 
-      
-      // Real Network Estimation
-      if (_signalStrengthDbm < -105) {
-        _networkType = "3G / Edge";
-        _distanceToTower = "${(3.5 + random.nextDouble()).toStringAsFixed(2)} km"; // Weak signal = far
-      } else if (_signalStrengthDbm < -85) {
-        _networkType = "4G LTE";
-        _distanceToTower = "${(1.2 + random.nextDouble()).toStringAsFixed(2)} km"; // Medium signal = mid
-      } else {
-        _networkType = "5G / LTE-A";
-        _distanceToTower = "${(0.3 + random.nextDouble()).toStringAsFixed(2)} km"; // Strong signal = close
+    if (permission == LocationPermission.whileInUse ||
+        permission == LocationPermission.always) {
+      try {
+        Position position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+        );
+        _realLatitude = position.latitude;
+        _realLongitude = position.longitude;
+      } catch (e) {
+        // Handle GPS error silently for the UI
       }
-      
+    }
+
+    // 2. Start polling the physical radio hardware every 3 seconds
+    _scanTimer = Timer.periodic(const Duration(seconds: 3), (timer) async {
+      final telemetry = await _telephonyService.fetchRealHardwareData();
+
+      _carrierName = telemetry.carrier;
+      _signalStrengthDbm = telemetry.dbm;
+      _networkType = telemetry.networkType;
+
+      // Pro-Level UI Polish: If Tower ID is a massive number, format it nicely
+      _cellTowerId = telemetry.towerId != "Unknown Tower"
+          ? "eNodeB: ${telemetry.towerId}"
+          : "Node Hidden";
+
+      // OPTIONAL NTC FILTER:
+      // if (!_carrierName.toLowerCase().contains('ntc') && !_carrierName.toLowerCase().contains('namaste')) {
+      //    _networkType = "NON-NTC SIM DETECTED";
+      // }
+
       notifyListeners();
     });
   }
@@ -66,14 +77,16 @@ class DiagnosticProvider extends ChangeNotifier {
   }
 
   Color get signalColor {
-    if (_signalStrengthDbm >= -80) return Colors.green;
-    if (_signalStrengthDbm >= -100) return Colors.orange;
+    if (_signalStrengthDbm >= -80 && _signalStrengthDbm < 0)
+      return Colors.green;
+    if (_signalStrengthDbm >= -105 && _signalStrengthDbm < 0)
+      return Colors.orange;
     return Colors.red;
   }
 
   String get signalQualityText {
-    if (_signalStrengthDbm >= -80) return "EXCELLENT";
-    if (_signalStrengthDbm >= -100) return "FAIR";
+    if (_signalStrengthDbm >= -80 && _signalStrengthDbm < 0) return "EXCELLENT";
+    if (_signalStrengthDbm >= -105 && _signalStrengthDbm < 0) return "FAIR";
     return "POOR / DEAD ZONE";
   }
 
